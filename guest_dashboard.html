@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Guest Dashboard &mdash; Blissful Abodes{% endblock %}
+
+{% block content %}
+<div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
+  <div>
+    <h1 style="margin-bottom:0.2rem; font-size:1.45rem;">Guest Dashboard</h1>
+    <p style="margin:0; color:var(--muted);">Signed in as <strong>{{ current_user.email }}</strong> (Role: {{ current_user.role }})</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-accent">Browse &amp; Book Rooms</a>
+</div>
+
+<div class="card">
+  <h2 style="font-size:1.15rem;">My Reservations</h2>
+  {% if bookings %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Booking ID</th>
+            <th>Room</th>
+            <th>Check-In</th>
+            <th>Check-Out</th>
+            <th>Nights</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+            <tr>
+              <td><code>{{ b.booking_id }}</code></td>
+              <td>Room {{ b.room_number }}{% if b.room_type %} ({{ b.room_type }}){% endif %}</td>
+              <td>{{ b.check_in }}</td>
+              <td>{{ b.check_out }}</td>
+              <td>{{ b.nights }}</td>
+              <td>${{ "%.2f"|format(b.total_price) }}</td>
+              <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+              <td>
+                {% if b.status == 'confirmed' %}
+                  <form method="POST" action="{{ url_for('cancel_booking', booking_id=b.booking_id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Cancel Booking</button>
+                  </form>
+                {% else %}
+                  <span style="color:var(--muted); font-size:0.85rem;">&mdash;</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--muted); margin:0;">You have no bookings yet. Visit the <a href="{{ url_for('index') }}">Rooms page</a> to reserve a room.</p>
+  {% endif %}
+</div>
+{% endblock %}

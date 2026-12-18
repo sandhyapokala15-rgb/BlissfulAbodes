@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Log In &mdash; Blissful Abodes{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:440px; margin:1.5rem auto;">
+  <h1 style="font-size:1.45rem;">Log In</h1>
+  <p style="color:var(--muted); font-size:0.92rem;">Sign in with your Guest, Staff, or Admin account.</p>
+
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div style="margin-bottom:0.9rem;">
+      <label for="email">Email Address</label>
+      <input type="email" id="email" name="email" value="{{ email }}" placeholder="guest1@example.com" required>
+    </div>
+    <div style="margin-bottom:1.1rem;">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required>
+    </div>
+    <button type="submit" class="btn" style="width:100%;">Log In</button>
+  </form>
+
+  <p style="margin-top:1rem; font-size:0.9rem; color:var(--muted); text-align:center;">
+    New guest? <a href="{{ url_for('register') }}">Create an account</a>
+  </p>
+</div>
+{% endblock %}

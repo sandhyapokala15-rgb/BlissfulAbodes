@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+*.env
+!*.env.example
+
+# SSH keys & AWS credentials
+*.pem
+*.key
+.aws/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# IDE & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+*.tmp

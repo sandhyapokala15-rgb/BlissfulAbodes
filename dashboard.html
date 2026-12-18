@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}Operations Dashboard &mdash; Blissful Abodes{% endblock %}
+
+{% block content %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+  }
+  .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--primary); margin-top: 0.2rem; }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.1rem;
+  }
+  .inline-form {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    margin: 0;
+  }
+  .inline-form select { width: auto; min-width: 120px; padding: 0.34rem 0.5rem; font-size: 0.85rem; }
+</style>
+
+<div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
+  <div>
+    <h1 style="margin-bottom:0.2rem; font-size:1.45rem;">
+      {% if current_user.role == 'admin' %}Admin &amp; Staff Dashboard{% else %}Staff Operations Dashboard{% endif %}
+    </h1>
+    <p style="margin:0; color:var(--muted);">
+      Signed in as <strong>{{ current_user.email }}</strong> (Role: {{ current_user.role }})
+    </p>
+  </div>
+  <form method="POST" action="{{ url_for('send_test_sns') }}" style="margin:0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-accent">Send Test SNS Alert</button>
+  </form>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Total Rooms</div>
+    <div class="kpi-val">{{ metrics.total_rooms }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Available Rooms</div>
+    <div class="kpi-val">{{ metrics.available_rooms }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Occupied Rooms</div>
+    <div class="kpi-val">{{ metrics.occupied_rooms }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Occupancy Rate %</div>
+    <div class="kpi-val">{{ metrics.occupancy_rate }}%</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Total Bookings</div>
+    <div class="kpi-val">{{ metrics.total_bookings }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Booked Revenue</div>
+    <div class="kpi-val">${{ "%.2f"|format(metrics.total_revenue) }}</div>
+  </div>
+</section>
+
+<div class="card">
+  <h2 style="font-size:1.15rem;">Bookings &amp; Front-Desk Check-In / Check-Out</h2>
+  {% if bookings %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Booking ID</th>
+            <th>Room</th>
+            <th>Guest Email</th>
+            <th>Check-In</th>
+            <th>Check-Out</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+            <tr>
+              <td><code>{{ b.booking_id }}</code></td>
+              <td>Room {{ b.room_number }}</td>
+              <td>{{ b.guest_email }}</td>
+              <td>{{ b.check_in }}</td>
+              <td>{{ b.check_out }}</td>
+              <td>${{ "%.2f"|format(b.total_price) }}</td>
+              <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+              <td style="display:flex; flex-wrap:wrap; gap:0.4rem;">
+                {% if b.status == 'confirmed' %}
+                  <form method="POST" action="{{ url_for('checkin_booking', booking_id=b.booking_id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-accent btn-sm">Check In</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('cancel_booking', booking_id=b.booking_id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Cancel</button>
+                  </form>
+                {% elif b.status == 'checked_in' %}
+                  <form method="POST" action="{{ url_for('checkout_booking', booking_id=b.booking_id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm">Check Out</button>
+                  </form>
+                {% else %}
+                  <span style="color:var(--muted); font-size:0.85rem;">&mdash;</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--muted); margin:0;">No bookings recorded yet.</p>
+  {% endif %}
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2 style="font-size:1.15rem;">Live Room Status Control</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for room in rooms %}
+            <tr>
+              <td><strong>{{ room.room_number }}</strong></td>
+              <td>{{ room.room_type }}</td>
+              <td><span class="badge badge-{{ room.status }}">{{ room.status }}</span></td>
+              <td>
+                <form method="POST" action="{{ url_for('update_room_status', room_id=room.room_id) }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <select name="status" aria-label="Status for Room {{ room.room_number }}">
+                    {% for st in valid_room_statuses %}
+                      <option value="{{ st }}" {% if room.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.15rem;">Add New Room</h2>
+    <form method="POST" action="{{ url_for('add_room') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div style="margin-bottom:0.75rem;">
+        <label for="room_number">Room Number / ID</label>
+        <input type="text" id="room_number" name="room_number" placeholder="401" required>
+      </div>
+      <div style="margin-bottom:0.75rem;">
+        <label for="room_type">Room Type</label>
+        <select id="room_type" name="room_type">
+          {% for rt in valid_room_types %}
+            <option value="{{ rt }}">{{ rt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.7rem; margin-bottom:0.75rem;">
+        <div>
+          <label for="price_per_night">Price / Night ($)</label>
+          <input type="number" id="price_per_night" name="price_per_night" step="0.01" min="1" value="250.00" required>
+        </div>
+        <div>
+          <label for="capacity">Capacity</label>
+          <input type="number" id="capacity" name="capacity" min="1" max="12" value="4" required>
+        </div>
+      </div>
+      <div style="margin-bottom:0.9rem;">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="2" placeholder="Spacious Suite with panoramic view."></textarea>
+      </div>
+      <button type="submit" class="btn btn-accent" style="width:100%;">Add Room</button>
+    </form>
+  </div>
+</div>
+
+{% if current_user.role == 'admin' %}
+  <div class="card">
+    <h2 style="font-size:1.15rem;">Admin User Management</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Full Name</th>
+            <th>Role</th>
+            <th>Created At (UTC)</th>
+            <th>Change Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>{{ u.email }}</td>
+              <td>{{ u.full_name }}</td>
+              <td><span class="role-pill" style="background:#e9eff4; color:var(--text);">{{ u.role }}</span></td>
+              <td>{{ u.created_at }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin_update_user_role') }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="email" value="{{ u.email }}">
+                  <select name="role" aria-label="Role for {{ u.email }}">
+                    {% for r in valid_roles %}
+                      <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm">Update Role</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h2 style="font-size:1.15rem;">Recent boto3 Query Latency</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Operation</th>
+              <th>Target</th>
+              <th>Latency (ms)</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in latency_logs %}
+              <tr>
+                <td><code>{{ entry.operation }}</code></td>
+                <td>{{ entry.target }}</td>
+                <td>{{ entry.latency_ms }} ms</td>
+                <td><span class="badge badge-{{ entry.status|lower }}">{{ entry.status }}</span></td>
+                <td>{{ entry.details or entry.timestamp }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" style="color:var(--muted);">No boto3 calls recorded yet in this worker.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:1.15rem;">Active Session Structure</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Session Key</th>
+              <th>Value (Sanitized)</th>
+              <th>Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in session_rows %}
+              <tr>
+                <td><code>{{ row.key }}</code></td>
+                <td>{{ row.value }}</td>
+                <td>{{ row.type }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

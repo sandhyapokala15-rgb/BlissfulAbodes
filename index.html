@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Rooms &mdash; Blissful Abodes{% endblock %}
+
+{% block content %}
+<style>
+  .hero {
+    background: linear-gradient(120deg, #ffffff 0%, #eaf4f6 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .hero p { margin: 0.35rem 0 0; color: var(--muted); max-width: 680px; }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+    margin-bottom: 1.25rem;
+  }
+  .filter-bar .field { min-width: 170px; flex: 1 1 180px; }
+  .room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.1rem;
+  }
+  .room-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.85rem;
+  }
+  .room-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .room-price {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .room-meta {
+    font-size: 0.86rem;
+    color: var(--muted);
+    margin: 0.25rem 0 0.5rem;
+  }
+  .booking-dates {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+</style>
+
+<section class="hero">
+  <div>
+    <h1 style="margin-bottom:0.2rem;">Welcome to Blissful Abodes</h1>
+    <p>
+      Browse live room inventory from Amazon DynamoDB, select future check-in and check-out dates,
+      and reserve without overlapping bookings. Confirmations are published via Amazon SNS.
+    </p>
+  </div>
+  {% if not current_user %}
+    <div style="display:flex; gap:0.6rem;">
+      <a class="btn btn-accent" href="{{ url_for('register') }}">Register as Guest</a>
+      <a class="btn btn-secondary" href="{{ url_for('login') }}">Log In</a>
+    </div>
+  {% else %}
+    <a class="btn btn-accent" href="{{ url_for('dashboard') }}">Open Dashboard</a>
+  {% endif %}
+</section>
+
+<form method="GET" action="{{ url_for('index') }}" class="card filter-bar">
+  <div class="field">
+    <label for="room_type">Room Type</label>
+    <select id="room_type" name="room_type">
+      <option value="">All Types</option>
+      {% for rt in valid_room_types %}
+        <option value="{{ rt }}" {% if room_type_filter == rt %}selected{% endif %}>{{ rt }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="status">Room Status</label>
+    <select id="status" name="status">
+      <option value="">All Statuses</option>
+      {% for st in valid_room_statuses %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st|capitalize }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="display:flex; gap:0.5rem;">
+    <button type="submit" class="btn">Filter Rooms</button>
+    <a href="{{ url_for('index') }}" class="btn btn-secondary">Reset</a>
+  </div>
+</form>
+
+{% if rooms %}
+  <div class="room-grid">
+    {% for room in rooms %}
+      <article class="room-card">
+        <div>
+          <div class="room-head">
+            <div>
+              <h2 style="margin:0; font-size:1.15rem;">Room {{ room.room_number }}</h2>
+              <div class="room-meta">{{ room.room_type }} &bull; Up to {{ room.capacity }} guests</div>
+            </div>
+            <span class="badge badge-{{ room.status }}">{{ room.status }}</span>
+          </div>
+          <p style="font-size:0.92rem; color:#334656; margin:0.4rem 0 0.7rem;">{{ room.description }}</p>
+          <div class="room-price">${{ "%.2f"|format(room.price_per_night) }} <span style="font-size:0.82rem; font-weight:400; color:var(--muted);">/ night</span></div>
+        </div>
+
+        {% if room.status == 'maintenance' %}
+          <p style="color:var(--danger-fg); font-size:0.88rem; margin:0;">Temporarily unavailable (maintenance).</p>
+        {% elif current_user %}
+          <form method="POST" action="{{ url_for('book_room', room_id=room.room_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="booking-dates">
+              <div>
+                <label for="check_in_{{ room.room_id }}">Check-in</label>
+                <input type="date" id="check_in_{{ room.room_id }}" name="check_in" min="{{ today_iso }}" required>
+              </div>
+              <div>
+                <label for="check_out_{{ room.room_id }}">Check-out</label>
+                <input type="date" id="check_out_{{ room.room_id }}" name="check_out" min="{{ today_iso }}" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-accent" style="width:100%;">Book Room {{ room.room_number }}</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn" style="text-align:center;">Log In to Book Room {{ room.room_number }}</a>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <p style="margin:0;">No rooms matched your filter, or DynamoDB rooms could not be loaded.</p>
+  </div>
+{% endif %}
+{% endblock %}
